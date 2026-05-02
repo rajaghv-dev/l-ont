@@ -12,7 +12,19 @@ Goal: build transferable understanding — not just "how to use OWL" but *why th
 2. Do the practice exercise before reading the sample answer.
 3. Answer at least one "Think deeper" question per lesson in writing.
 4. After lesson 05, tackle the practice sessions in `practice/`.
-5. Use `ref/` as a lookup, not a reading list.
+5. Run the coding exercises in `code/` alongside the theory lessons (see pairing below).
+6. Use `ref/` as a lookup, not a reading list.
+
+### Theory ↔ Code pairing
+
+| Theory lesson | Run alongside |
+|---|---|
+| 00–01 (triples, identity) | c01, c02, c03 |
+| 02–03 (classes, properties) | c04, c05 |
+| 04–05 (relations, hierarchies) | c06, c07, c14 |
+| 06–07 (axioms, reasoning) | c08, c09, c10, c11, c12 |
+| 08 (languages) | c04, c13 |
+| 09 (cross-domain) | c13, c15 |
 
 ---
 
@@ -30,6 +42,46 @@ Goal: build transferable understanding — not just "how to use OWL" but *why th
 | 07 | [Reasoning and Inference](lessons/07-reasoning-and-inference.md) | Classification, consistency, DL profiles, reasoners |
 | 08 | [Ontology Languages](lessons/08-ontology-languages.md) | RDF triples, OWL syntax, SPARQL queries |
 | 09 | [Cross-Domain Applications](lessons/09-cross-domain-applications.md) | Biology, law, medicine, AI, enterprise data |
+
+---
+
+## Coding exercises
+
+```bash
+source .ont/bin/activate
+pip install -r requirements.txt
+python code/c01-first-triple.py
+```
+
+### Beginner track — rdflib
+
+| File | One idea | Domain examples |
+|---|---|---|
+| [c01](code/c01-first-triple.py) | A fact is a triple | OS, HW, Legal, Math, Physics, Chemistry, Medical, Finance, HR |
+| [c02](code/c02-build-a-graph.py) | A graph is many triples sharing nodes | HR org chart, chip containment, chemistry molecules |
+| [c03](code/c03-namespaces-and-uris.py) | URIs prevent naming collisions | Linux vs Law vs Chemistry "Process" |
+| [c04](code/c04-serialise-and-parse.py) | Same graph: Turtle / JSON-LD / RDF-XML | Physics particle ontology |
+| [c05](code/c05-sparql-select.py) | SPARQL SELECT = graph pattern matching | Finance instruments, medical drugs, HR engineers |
+| [c06](code/c06-sparql-filter-optional.py) | FILTER, OPTIONAL, UNION | HR payroll gaps, medical incomplete records |
+| [c07](code/c07-sparql-aggregates.py) | GROUP BY, COUNT, AVG, HAVING | Chemistry periodic table, finance portfolio stats |
+
+### Intermediate track — OWL axioms + owlrl
+
+| File | One idea | Domain examples |
+|---|---|---|
+| [c08](code/c08-subclass-inference.py) | SubClassOf: the reasoner derives types automatically | Medical drug hierarchy, OS file types, legal instruments, HW cache |
+| [c09](code/c09-property-characteristics.py) | Transitive / symmetric / functional / inverse | HW containment, HR org chart, chemistry bonds, math sets |
+| [c10](code/c10-equivalent-class.py) | Equivalent class: auto-classification | Finance instruments, medical patient classification, OS processes |
+| [c11](code/c11-disjointness.py) | Disjointness catches contradictions | HR roles, OS process states, chemistry phases, legal entities |
+| [c12](code/c12-shacl-validation.py) | SHACL validates; OWL infers — two tools | HR records, medical records, finance trade reports |
+
+### Intermediate track — live data + visualisation
+
+| File | One idea | Domain examples |
+|---|---|---|
+| [c13](code/c13-wikidata-live.py) | Query 100M real triples on Wikidata | Physics Nobel, Chemistry elements, Medical diseases, Finance, OS, Math |
+| [c14](code/c14-property-paths.py) | Property paths: transitive chains, sequences | OS package deps, HR reporting chain, Legal hierarchy, HW SoC, Math sets |
+| [c15](code/c15-visualise-hierarchy.py) | Render hierarchy as interactive graph | Medical, Finance, OS — colour-coded pyvis HTML |
 
 ---
 
