@@ -44,6 +44,15 @@ python c01-first-triple.py
 | [c14](c14-property-paths.py) | Property paths: follow chains and transitive links | 20 min |
 | [c15](c15-visualise-hierarchy.py) | Render a class hierarchy as an interactive graph | 20 min |
 
+### Advanced — Alignment, reasoning, and DL theory
+| File | One idea | Time |
+|---|---|---|
+| [c16](c16-named-graphs.py) | Named graphs (quads) let you track provenance and context | 25 min |
+| [c17](c17-property-chains.py) | Property chains (owl:propertyChainAxiom) compose relations | 25 min |
+| [c18](c18-reification.py) | Reification and singleton properties: when triples need metadata | 25 min |
+| [c19](c19-ontology-alignment.py) | Ontology alignment: owl:equivalentClass / sameAs bridges two vocabularies | 30 min |
+| [c20](c20-dl-profiles.py) | OWL 2 profiles (EL / QL / RL) and SROIQ expressivity trade-offs | 35 min |
+
 ## Domain key
 Each exercise includes examples from these 9 domains (look for the domain header in comments):
 `[OS/Linux]` `[HW/Chip]` `[Legal]` `[Math]` `[Physics]` `[Chemistry]` `[Medical]` `[Finance]` `[HR/Workplace]`

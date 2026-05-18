@@ -150,3 +150,113 @@ TODO 3: What is the N-Triples format? Write the same 3-triple graph from c01
           g.parse(data=your_string, format="nt")
         Hint: N-Triples has one triple per line, no prefixes, full URIs in angle brackets.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+# [Chemistry] Turtle string → parse → serialise to JSON-LD, then compare.
+
+CHEM_TTL = """
+@prefix ex:   <http://example.org/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+
+ex:Element       a owl:Class .
+ex:Compound      a owl:Class .
+
+ex:Carbon    a ex:Element ;
+             rdfs:label    "Carbon" ;
+             ex:atomicNum  "6"^^xsd:integer ;
+             ex:symbol     "C" .
+
+ex:Oxygen    a ex:Element ;
+             rdfs:label    "Oxygen" ;
+             ex:atomicNum  "8"^^xsd:integer ;
+             ex:symbol     "O" .
+
+ex:CarbonDioxide  a ex:Compound ;
+                  rdfs:label      "Carbon dioxide" ;
+                  ex:formula      "CO2" ;
+                  ex:hasElement   ex:Carbon ;
+                  ex:hasElement   ex:Oxygen .
+"""
+
+g_chem_t1 = Graph()
+g_chem_t1.parse(data=CHEM_TTL, format="turtle")
+
+chem_jsonld = g_chem_t1.serialize(format="json-ld", indent=2)
+
+print("\n=== TODO 1: Chemistry ontology — Turtle (input) ===")
+print(CHEM_TTL)
+print("=== TODO 1: Same graph — JSON-LD (output) ===")
+print(chem_jsonld)
+
+# Comparison:
+#   Turtle: compact, human-readable, uses prefix shortcuts (ex:, rdfs:).
+#           Great for authoring and code review — easy to spot structure.
+#   JSON-LD: verbose but natively parseable by any JS JSON.parse().
+#           Easier for a frontend developer; "@context" maps terms to full URIs.
+#           Better for REST API responses consumed by web clients.
+
+# TODO 2:
+# [HW/Chip] ARM SoC graph: chip contains cores, cores contain caches, cache has size.
+
+g_arm = Graph()
+g_arm.bind("ex", EX)
+
+g_arm.add((EX.CortexA78_SoC,    EX.contains,  EX.CoreA0))
+g_arm.add((EX.CortexA78_SoC,    EX.contains,  EX.CoreA1))
+g_arm.add((EX.CoreA0,            EX.contains,  EX.L1Cache_A0))
+g_arm.add((EX.CoreA1,            EX.contains,  EX.L1Cache_A1))
+g_arm.add((EX.L1Cache_A0,        EX.sizeKB,    Literal(64, datatype=XSD.integer)))
+
+print(f"\n=== TODO 2: ARM SoC graph — {len(g_arm)} triples ===")
+
+arm_turtle   = g_arm.serialize(format="turtle")
+arm_jsonld   = g_arm.serialize(format="json-ld")
+arm_xml      = g_arm.serialize(format="xml")
+
+print(f"  Turtle   : {len(arm_turtle):5d} chars")
+print(f"  JSON-LD  : {len(arm_jsonld):5d} chars")
+print(f"  RDF/XML  : {len(arm_xml):5d} chars")
+
+# Which is shortest / longest?
+#   Turtle is typically shortest — it uses prefix shortcuts and semicolons to
+#   group predicates under one subject, minimising repetition.
+#   JSON-LD is in the middle — JSON overhead (braces, quotes, @-keywords).
+#   RDF/XML is longest — every triple is wrapped in XML elements and attributes,
+#   and namespace declarations appear on every rdf:Description block.
+
+print("\n--- Turtle ---\n" + arm_turtle)
+
+# TODO 3:
+# N-Triples format: the simplest RDF serialisation.
+#   - One triple per line, terminated with ' .'
+#   - NO prefix declarations — every URI written out in full in <angle brackets>
+#   - Literals use double quotes: "value" or "value"^^<datatype-uri>
+#   - Blank nodes written as _:identifier
+#   - Purpose: bulk streaming / line-by-line processing; trivially splittable.
+
+# The c01 three-domain triples re-expressed in N-Triples by hand:
+#   (EX.e1000,          EX.dependsOn,   EX.pci_bus)      ← OS/Linux
+#   (EX.Water,          EX.hasMolecularFormula, "H2O")   ← Chemistry
+#   (EX.Alice,          EX.reportsTo,   EX.Bob)          ← HR
+
+hand_written_nt = """\
+<http://example.org/e1000> <http://example.org/dependsOn> <http://example.org/pci_bus> .
+<http://example.org/Water> <http://example.org/hasMolecularFormula> "H2O" .
+<http://example.org/Alice> <http://example.org/reportsTo> <http://example.org/Bob> .
+"""
+
+print("\n=== TODO 3: Hand-written N-Triples ===")
+print(hand_written_nt)
+
+g_nt = Graph()
+g_nt.parse(data=hand_written_nt, format="nt")
+print(f"Parsed {len(g_nt)} triples from hand-written N-Triples (expected 3).")
+for s, p, o in g_nt:
+    s_l = str(s).split('/')[-1]
+    p_l = str(p).split('/')[-1]
+    o_l = str(o).split('/')[-1] if str(o).startswith('http') else str(o)
+    print(f"  {s_l:10s} --[{p_l}]--> {o_l}")

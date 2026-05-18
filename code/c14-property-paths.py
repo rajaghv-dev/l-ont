@@ -275,3 +275,135 @@ TODO 3: [HR/Workplace] Add a 'mentors' property (Alice mentors David, Bob mentor
         to find everyone connected to the CEO via either hierarchy or mentorship.
         What does this tell you about informal vs formal org structure?
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1: [Chemistry] Reaction chain with sequence and range paths
+print("\n" + "=" * 60)
+print("[Chemistry] Reaction chain — sequence and range property paths")
+print("=" * 60)
+
+g6 = Graph()
+g6.bind("ex", EX)
+
+# Simplified Krebs-cycle-style chain: Glucose → Pyruvate → AcetylCoA → Citrate → Oxaloacetate
+reaction_steps = [
+    ("Glucose",     "Pyruvate"),
+    ("Pyruvate",    "AcetylCoA"),
+    ("AcetylCoA",   "Citrate"),
+    ("Citrate",     "Oxaloacetate"),
+]
+for reactant, product in reaction_steps:
+    g6.add((EX[reactant], EX.produces, EX[product]))
+
+# 1-hop products from Glucose (direct)
+print("\nDirect product of Glucose (1 hop):")
+q_1hop = """
+PREFIX ex: <http://example.org/>
+SELECT ?product WHERE { ex:Glucose ex:produces ?product . }
+"""
+for row in g6.query(q_1hop):
+    print(f"  → {str(row.product).split('/')[-1]}")
+
+# 2-hop sequence path
+print("\nProducts reachable from Glucose in exactly 2 steps (produces/produces):")
+q_2step = """
+PREFIX ex: <http://example.org/>
+SELECT ?product WHERE { ex:Glucose ex:produces/ex:produces ?product . }
+"""
+for row in g6.query(q_2step):
+    print(f"  → {str(row.product).split('/')[-1]}")
+
+# 1-to-3 hops using {1,3} — rdflib SPARQL supports this via path syntax
+print("\nProducts reachable from Glucose in 1–3 steps (produces{1,3}):")
+q_range = """
+PREFIX ex: <http://example.org/>
+SELECT DISTINCT ?product WHERE {
+    ex:Glucose (ex:produces|ex:produces/ex:produces|ex:produces/ex:produces/ex:produces) ?product .
+}
+"""
+# Note: rdflib does not support the {n,m} repetition syntax in property paths.
+# The equivalent is written with explicit alternation (p | p/p | p/p/p).
+for row in g6.query(q_range):
+    print(f"  → {str(row.product).split('/')[-1]}")
+
+# TODO 2: [OS/Linux] Package graph with 'recommends' + alternation path
+print("\n" + "=" * 60)
+print("[OS/Linux] dependsOn | recommends alternation path from pip")
+print("=" * 60)
+
+g7 = Graph()
+g7.bind("ex", EX)
+
+# Re-use core deps from g1 and add pip-related nodes
+pip_deps = [
+    ("pip",            "dependsOn",  "setuptools"),
+    ("pip",            "dependsOn",  "wheel"),
+    ("pip",            "recommends", "virtualenv"),
+    ("setuptools",     "dependsOn",  "python3-minimal"),
+    ("python3-minimal","dependsOn",  "libpython3-12"),
+    ("virtualenv",     "recommends", "venv"),
+    ("venv",           "dependsOn",  "python3"),
+]
+for a, rel, b in pip_deps:
+    g7.add((EX[a], EX[rel], EX[b]))
+    g7.add((EX[a], RDF.type, EX.Package))
+    g7.add((EX[b], RDF.type, EX.Package))
+
+print("\nEverything reachable from pip via dependsOn OR recommends (transitively):")
+q_alt = """
+PREFIX ex: <http://example.org/>
+SELECT DISTINCT ?pkg WHERE {
+    ex:pip (ex:dependsOn|ex:recommends)+ ?pkg .
+}
+ORDER BY ?pkg
+"""
+for row in g7.query(q_alt):
+    print(f"  → {str(row.pkg).split('/')[-1]}")
+
+# TODO 3: [HR/Workplace] reportsTo | ^mentors alternation — formal + informal structure
+print("\n" + "=" * 60)
+print("[HR/Workplace] reportsTo | ^mentors — connected to CEO via either chain")
+print("=" * 60)
+
+# Reuse g2 from above and add mentorship edges
+g2_extended = Graph()
+g2_extended.bind("ex", EX)
+for employee, manager in reporting:
+    g2_extended.add((EX[employee], EX.reportsTo, EX[manager]))
+
+# Alice mentors David; Bob mentors Grace
+g2_extended.add((EX.Alice, EX.mentors, EX.David))
+g2_extended.add((EX.Bob,   EX.mentors, EX.Grace))
+
+# Query: who is reachable from CEO via (reportsTo | ^mentors)+?
+# reportsTo walks DOWN the formal hierarchy (employee → manager)
+# ^mentors is the INVERSE of mentors: from mentee we walk TO mentor,
+#   so ^mentors means "is mentored by" — we follow Alice←David and Bob←Grace
+# Combined: anyone who either reports up to CEO, or is mentored by someone
+# who reports up to CEO, is captured.
+print("\nEveryone connected to CEO via (reportsTo | ^mentors)+:")
+q_combined = """
+PREFIX ex: <http://example.org/>
+SELECT DISTINCT ?person WHERE {
+    ?person (ex:reportsTo | ^ex:mentors)+ ex:CEO .
+}
+ORDER BY ?person
+"""
+for row in g2_extended.query(q_combined):
+    print(f"  {str(row.person).split('/')[-1]}")
+
+# What this tells you:
+# The formal org chart (reportsTo) shows the official accountability chain.
+# The mentorship links (^mentors) expose an INFORMAL influence network.
+# Combining them with alternation shows everyone within the CEO's sphere of
+# influence — both those who report formally and those connected through
+# mentorship.  People reachable ONLY via ^mentors but not via reportsTo+ are
+# informal influencers: they get CEO-level visibility without formal authority.
+print("""
+  [HR insight] reportsTo captures formal authority.
+  ^mentors captures informal influence.
+  The union shows the CEO's true reach — formal + informal.
+  Nodes only reachable through ^mentors are informal influencers:
+  high-impact, low-title employees worth watching for leadership roles.
+""")

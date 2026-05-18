@@ -188,3 +188,94 @@ TODO 3: What would happen if you added:
         Try it. What types does Amoxicillin get? Why is the result different?
         (This is the class-vs-individual confusion — a fundamental OWL pitfall.)
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+print("\n=== TODO 1: [Math] Number hierarchy ===")
+g_math = Graph()
+g_math.bind("ex", EX)
+
+math_hierarchy = [
+    (EX.MathObject,    None),
+    (EX.Number,        EX.MathObject),
+    (EX.Real,          EX.Number),
+    (EX.Rational,      EX.Real),
+    (EX.Integer,       EX.Rational),
+    (EX.NaturalNumber, EX.Integer),
+]
+for cls, parent in math_hierarchy:
+    g_math.add((cls, RDF.type, OWL.Class))
+    if parent:
+        g_math.add((cls, RDFS.subClassOf, parent))
+
+# Individuals typed at their most specific class
+g_math.add((EX.Pi,       RDF.type, EX.Real))          # π is irrational → Real only
+g_math.add((EX.Num_3_14, RDF.type, EX.Rational))      # 3.14 = 314/100 → Rational
+g_math.add((EX.Num_42,   RDF.type, EX.NaturalNumber)) # 42 → bottom of chain
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_math)
+
+print("  After reasoning — inferred types per individual:")
+for ind, label in [(EX.Pi, "Pi"), (EX.Num_3_14, "3.14"), (EX.Num_42, "42")]:
+    print_types(g_math, ind, label)
+# Answer: 42 inherits NaturalNumber, Integer, Rational, Real, Number, MathObject
+# — the full ancestor chain up to the root.
+
+# TODO 2:
+print("\n=== TODO 2: [Finance] Instrument hierarchy ===")
+g_fin = Graph()
+g_fin.bind("ex", EX)
+
+fin_hierarchy = [
+    (EX.FinancialInstrument, None),
+    (EX.Security,            EX.FinancialInstrument),
+    (EX.Equity,              EX.Security),
+    (EX.CommonStock,         EX.Equity),
+    (EX.Debt,                EX.Security),
+    (EX.CorporateBond,       EX.Debt),
+]
+for cls, parent in fin_hierarchy:
+    g_fin.add((cls, RDF.type, OWL.Class))
+    if parent:
+        g_fin.add((cls, RDFS.subClassOf, parent))
+
+g_fin.add((EX.AAPL_CommonStock, RDF.type, EX.CommonStock))
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_fin)
+
+print("  AAPL_CommonStock inferred types:")
+print_types(g_fin, EX.AAPL_CommonStock, "AAPL_CommonStock")
+# Verified: CommonStock → Equity → Security → FinancialInstrument all appear.
+
+# TODO 3:
+print("\n=== TODO 3: class-vs-individual confusion ===")
+g_pitfall = Graph()
+g_pitfall.bind("ex", EX)
+
+# Rebuild the drug hierarchy
+for cls, parent in [
+    (EX.Substance,  None),
+    (EX.Drug,       EX.Substance),
+    (EX.Antibiotic, EX.Drug),
+    (EX.BetaLactam, EX.Antibiotic),
+    (EX.Penicillin, EX.BetaLactam),
+]:
+    g_pitfall.add((cls, RDF.type, OWL.Class))
+    if parent:
+        g_pitfall.add((cls, RDFS.subClassOf, parent))
+
+# WRONG: treat Amoxicillin as a CLASS, not an individual
+g_pitfall.add((EX.Amoxicillin, RDFS.subClassOf, EX.Drug))  # class axiom, not rdf:type
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_pitfall)
+
+print("  With rdfs:subClassOf instead of rdf:type:")
+print_types(g_pitfall, EX.Amoxicillin, "Amoxicillin")
+# Answer: Amoxicillin gets NO rdf:type triples at all (it has no types — it IS a class).
+# The reasoner treats it as a class expression: Amoxicillin subClassOf Drug subClassOf
+# Substance. Nothing is inferred about what TYPE Amoxicillin is, because you never
+# said "Amoxicillin is a thing" — you said "Amoxicillin is a category of things."
+# This is the OWL pitfall: confusing a class (a set) with an individual (a member).
+# Consequence: SPARQL queries like "?x a ex:Drug" will NEVER return Amoxicillin,
+# because it's not an instance — it's treated as a class in the ontology.

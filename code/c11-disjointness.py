@@ -190,3 +190,90 @@ TODO 3: [KDE/Desktop] KDE Plasma widgets can be either a Plasmoid or an
         with 3 test cases: one valid Plasmoid, one valid AppletContainer,
         one invalid entity typed as both.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1: [Physics] Fermion/Boson disjointness
+print("\n" + "=" * 60)
+print("[Physics] Fermion / Boson — particles are disjoint by spin")
+print("=" * 60)
+
+g5 = Graph()
+g5.bind("ex", EX)
+
+g5.add((EX.Fermion, RDF.type, OWL.Class))
+g5.add((EX.Boson,   RDF.type, OWL.Class))
+g5.add((EX.Fermion, OWL.disjointWith, EX.Boson))
+
+# Valid particles
+g5.add((EX.HiggsBoson, RDF.type, EX.Boson))
+g5.add((EX.Electron,   RDF.type, EX.Fermion))
+check_consistency(g5, "HiggsBoson (Boson) + Electron (Fermion) — valid")
+
+# A 'Higgstron' typed as both — should flag inconsistency
+g5.add((EX.Higgstron, RDF.type, EX.Boson))
+g5.add((EX.Higgstron, RDF.type, EX.Fermion))
+check_consistency(g5, "Higgstron as both Boson AND Fermion (impossible)")
+
+# TODO 2: [Finance] Equity/Debt nuance with ConvertibleBond
+print("\n" + "=" * 60)
+print("[Finance] Equity vs Debt — handling convertible bonds")
+print("=" * 60)
+
+# Answer: The key is NOT to subclass ConvertibleBond under Equity.
+# A ConvertibleBond IS a Debt instrument that grants a future conversion RIGHT,
+# but it does not simultaneously become an Equity instrument until conversion
+# actually occurs.  We represent the right as a property, not a type.
+#
+# Pattern: keep the disjointness on Equity/Debt; model the conversion as
+# a datatype property (conversionRight: boolean).  This way:
+#   - ConvertibleBond is a Debt (satisfies financial reporting rules)
+#   - ConvertibleBond is NOT an Equity (no OWL contradiction)
+#   - The conversion right is captured without violating disjointness
+
+g6 = Graph()
+g6.bind("ex", EX)
+
+g6.add((EX.Equity,           RDF.type, OWL.Class))
+g6.add((EX.Debt,             RDF.type, OWL.Class))
+g6.add((EX.Equity,           OWL.disjointWith, EX.Debt))
+
+# ConvertibleBond is a subclass of Debt, not Equity
+g6.add((EX.ConvertibleBond,  RDF.type,         OWL.Class))
+g6.add((EX.ConvertibleBond,  RDFS.subClassOf,  EX.Debt))
+# The 'conversion right' is a DatatypeProperty, not a type
+g6.add((EX.conversionRight,  RDF.type,         OWL.DatatypeProperty))
+
+g6.add((EX.CB_001,   RDF.type, EX.ConvertibleBond))
+g6.add((EX.CB_001,   EX.conversionRight, Literal(True, datatype=XSD.boolean)))
+check_consistency(g6, "ConvertibleBond as Debt with conversionRight property — valid")
+
+# What would break: do NOT add (EX.CB_001, RDF.type, EX.Equity)
+# That would trigger the disjointness violation.
+print("  [Finance] Key point: model 'has conversion right' as a property,")
+print("  not as a second type assignment.  Disjointness is preserved.")
+
+# TODO 3: [KDE/Desktop] Plasmoid vs AppletContainer disjointness
+print("\n" + "=" * 60)
+print("[KDE/Desktop] Plasmoid vs AppletContainer — disjoint widget types")
+print("=" * 60)
+
+g7 = Graph()
+g7.bind("ex", EX)
+
+g7.add((EX.Plasmoid,          RDF.type, OWL.Class))
+g7.add((EX.AppletContainer,   RDF.type, OWL.Class))
+g7.add((EX.Plasmoid,          OWL.disjointWith, EX.AppletContainer))
+
+# Case 1: valid Plasmoid
+g7.add((EX.ClockWidget,       RDF.type, EX.Plasmoid))
+check_consistency(g7, "ClockWidget as Plasmoid — valid")
+
+# Case 2: valid AppletContainer
+g7.add((EX.SystemTrayContainer, RDF.type, EX.AppletContainer))
+check_consistency(g7, "SystemTrayContainer as AppletContainer — valid")
+
+# Case 3: invalid — typed as both
+g7.add((EX.BrokenWidget,      RDF.type, EX.Plasmoid))
+g7.add((EX.BrokenWidget,      RDF.type, EX.AppletContainer))
+check_consistency(g7, "BrokenWidget as both Plasmoid AND AppletContainer (invalid)")

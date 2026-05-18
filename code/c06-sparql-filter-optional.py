@@ -176,3 +176,96 @@ TODO 3: [OS] Add Linux system calls to the graph: each has a name,
         a syscall number, and optionally a "deprecated" flag.
         Use FILTER NOT EXISTS to find all non-deprecated system calls.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+# Alice is managerOf Engineering; all Engineering employees are managed by her.
+g.add((EX.Alice, EX.managerOf, EX.Engineering))
+# Reverse link: employees worksIn Engineering get a managedBy edge
+for uri, name, dept, salary, contract_type in employees:
+    if dept == "Engineering":
+        g.add((uri, EX.managedBy, EX.Alice))
+
+q_todo1 = """
+PREFIX ex: <http://example.org/>
+SELECT ?empName ?managerName WHERE {
+    ?emp  a        ex:Employee ;
+          ex:name  ?empName .
+    OPTIONAL {
+        ?emp      ex:managedBy  ?mgr .
+        ?mgr      ex:name       ?managerName .
+    }
+}
+ORDER BY ?empName
+"""
+print("\n=== TODO 1: all employees + manager if managed ===")
+for row in g.query(q_todo1):
+    mgr = str(row.managerName) if row.managerName else "(no manager on record)"
+    print(f"  {str(row.empName):15s}  manager: {mgr}")
+
+# TODO 2:
+# Five compounds: water, ethanol, chloroform, acetic acid, benzene
+compounds = [
+    (EX.Water,       "Water",        18.015,  100.0),
+    (EX.Ethanol,     "Ethanol",      46.068,  78.37),
+    (EX.Chloroform,  "Chloroform",   119.38,  61.2),
+    (EX.AceticAcid,  "AceticAcid",   60.052,  None),   # unknown boiling point
+    (EX.Glucose,     "Glucose",      180.16,  None),   # decomposes, no bp
+]
+for uri, label, mw, bp in compounds:
+    g.add((uri, RDF.type,              EX.Compound))
+    g.add((uri, EX.name,               Literal(label)))
+    g.add((uri, EX.molecularWeightGPM, Literal(mw, datatype=XSD.decimal)))
+    if bp is not None:
+        g.add((uri, EX.boilingPointC, Literal(bp, datatype=XSD.decimal)))
+
+q_todo2 = """
+PREFIX ex:  <http://example.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?name ?mw ?bp WHERE {
+    ?c  a              ex:Compound ;
+        ex:name        ?name ;
+        ex:molecularWeightGPM ?mw .
+    OPTIONAL { ?c ex:boilingPointC ?bp . }
+    FILTER (?mw > 50)
+    FILTER (!BOUND(?bp) || ?bp > 100)
+}
+ORDER BY ?name
+"""
+print("\n=== TODO 2: compounds > 50 g/mol with unknown OR boiling > 100°C ===")
+for row in g.query(q_todo2):
+    bp_str = f"{row.bp}°C" if row.bp else "unknown"
+    print(f"  {str(row.name):15s}  MW={row.mw} g/mol  bp={bp_str}")
+
+# TODO 3:
+# Linux syscalls: name, number, optional deprecated flag
+syscalls = [
+    (EX.sys_read,    "read",    0,  False),
+    (EX.sys_write,   "write",   1,  False),
+    (EX.sys_open,    "open",    2,  False),
+    (EX.sys_close,   "close",   3,  False),
+    (EX.sys_oldstat, "oldstat", 18, True),   # deprecated
+    (EX.sys_oldfstat,"oldfstat",28, True),   # deprecated
+    (EX.sys_mmap,    "mmap",    9,  False),
+]
+for uri, sc_name, sc_num, deprecated in syscalls:
+    g.add((uri, RDF.type,        EX.Syscall))
+    g.add((uri, EX.syscallName,  Literal(sc_name)))
+    g.add((uri, EX.syscallNumber,Literal(sc_num, datatype=XSD.integer)))
+    if deprecated:
+        g.add((uri, EX.deprecated, Literal(True, datatype=XSD.boolean)))
+
+q_todo3 = """
+PREFIX ex: <http://example.org/>
+SELECT ?name ?num WHERE {
+    ?sc  a               ex:Syscall ;
+         ex:syscallName  ?name ;
+         ex:syscallNumber ?num .
+    FILTER NOT EXISTS { ?sc ex:deprecated ?d . }
+}
+ORDER BY ?num
+"""
+print("\n=== TODO 3: non-deprecated Linux syscalls ===")
+for row in g.query(q_todo3):
+    print(f"  syscall {row.num:3}  {row.name}")

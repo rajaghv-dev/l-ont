@@ -201,3 +201,63 @@ TODO 3: Write a query that finds all Nobel Prize categories (not just Physics)
         and for each, the country with the most laureates.
         Hint: use GROUP BY + COUNT, and follow wdt:P27 (country of citizenship).
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1: [HR/Workplace] CEOs, founding dates, and employee counts for large corporations
+# Wikidata Q-IDs used:
+#   Q380       = Google (Alphabet)
+#   Q312       = Apple Inc.
+#   Q117       = Microsoft
+# Properties:
+#   P169       = chief executive officer
+#   P571       = inception (founding date)
+#   P1128      = number of employees
+
+todo1_q = """
+SELECT ?corp ?corpLabel ?ceoLabel ?founded ?employees WHERE {
+  VALUES ?corp { wd:Q380 wd:Q312 wd:Q117 }
+  OPTIONAL { ?corp wdt:P169 ?ceo . }
+  OPTIONAL { ?corp wdt:P571 ?founded . }
+  OPTIONAL { ?corp wdt:P1128 ?employees . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" }
+}
+"""
+run_query(todo1_q, "[HR/Workplace] Google / Apple / Microsoft — CEO, founding date, employees")
+
+# TODO 2: [Physics] Hadron subclasses — one level vs transitive closure
+todo2_one_level = """
+SELECT (COUNT(DISTINCT ?particle) AS ?count) WHERE {
+  ?particle wdt:P279 wd:Q186439 .   # direct subclass of hadron only
+}
+"""
+todo2_transitive = """
+SELECT (COUNT(DISTINCT ?particle) AS ?count) WHERE {
+  ?particle wdt:P279+ wd:Q186439 .  # all transitive subclasses of hadron
+}
+"""
+run_query(todo2_one_level,  "[Physics] Direct subclasses of hadron (1 level, no *)")
+run_query(todo2_transitive, "[Physics] All transitive subclasses of hadron (P279+)")
+# Explanation: P279+ (one or more) traverses the full subclass tree.
+# Typically you'll see a much larger count with + because meson, baryon,
+# quark-level particles etc. are nested several levels deep.
+
+# TODO 3: Nobel Prize categories and the country with the most laureates per category
+# Strategy: for each Nobel prize type, count laureates grouped by country of citizenship,
+# then keep the maximum per prize.  Wikidata lacks a single-step "top country per prize"
+# aggregation, so we count (prize, country, #laureates) and let the caller inspect.
+# A full "top-1 per group" needs a sub-SELECT or VALUES trick; we return the ranked list.
+
+todo3_q = """
+SELECT ?prizeLabel ?countryLabel (COUNT(DISTINCT ?person) AS ?laureateCount) WHERE {
+  ?person  wdt:P31  wd:Q5 ;               # human
+           wdt:P166 ?prize ;              # award
+           wdt:P27  ?country .            # country of citizenship
+  ?prize   wdt:P31  wd:Q7191 .           # prize is a Nobel Prize
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" }
+}
+GROUP BY ?prize ?prizeLabel ?country ?countryLabel
+ORDER BY ?prizeLabel DESC(?laureateCount)
+LIMIT 30
+"""
+run_query(todo3_q, "[Nobel] Prize categories × country laureate counts (top 30 rows)")

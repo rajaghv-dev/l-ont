@@ -203,3 +203,160 @@ TODO 3: [KDE/Desktop] Define a WidgetDaemon ≡ KDEProcess ∧ providesWidget = 
                       ∧ runsInBackground = true.
         Add 3 KDE Plasma processes. After reasoning, find all WidgetDaemons.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+print("\n" + "=" * 60)
+print("TODO 1: [HR] SeniorEmployee auto-classification")
+print("=" * 60)
+
+g_hr = Graph()
+g_hr.bind("ex", EX)
+
+g_hr.add((EX.Employee,       RDF.type, OWL.Class))
+g_hr.add((EX.SeniorEmployee, RDF.type, OWL.Class))
+g_hr.add((EX.SeniorEmployee, RDFS.subClassOf, EX.Employee))
+g_hr.add((EX.isSenior,       RDF.type, OWL.DatatypeProperty))
+
+# SeniorEmployee ≡ Employee ∧ isSenior = true
+senior_equiv = BNode()
+g_hr.add((EX.SeniorEmployee, OWL.equivalentClass, senior_equiv))
+g_hr.add((senior_equiv, RDF.type,        OWL.Restriction))
+g_hr.add((senior_equiv, OWL.onProperty,  EX.isSenior))
+g_hr.add((senior_equiv, OWL.hasValue,    Literal(True, datatype=XSD.boolean)))
+
+# 5 employees with varying seniority
+staff = [
+    ("Alice",   True,   12),
+    ("Bob",     False,  3),
+    ("Carol",   True,   15),
+    ("David",   False,  7),
+    ("Eve",     True,   11),
+]
+for name, senior, years in staff:
+    uri = EX[name]
+    g_hr.add((uri, RDF.type,      EX.Employee))
+    g_hr.add((uri, EX.isSenior,   Literal(senior, datatype=XSD.boolean)))
+    g_hr.add((uri, EX.yearsExp,   Literal(years,  datatype=XSD.integer)))
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_hr)
+
+q_senior = """
+PREFIX ex: <http://example.org/>
+SELECT ?emp WHERE {
+    ?emp a ex:SeniorEmployee .
+}
+ORDER BY ?emp
+"""
+print("  Auto-classified SeniorEmployee instances:")
+for row in g_hr.query(q_senior):
+    name = str(row.emp).split('/')[-1]
+    print(f"    {name}")
+
+# TODO 2:
+print("\n" + "=" * 60)
+print("TODO 2: [Chemistry] Acid/Base auto-classification")
+print("=" * 60)
+
+g_chem = Graph()
+g_chem.bind("ex", EX)
+
+g_chem.add((EX.Substance, RDF.type, OWL.Class))
+g_chem.add((EX.Acid,      RDF.type, OWL.Class))
+g_chem.add((EX.Base,      RDF.type, OWL.Class))
+g_chem.add((EX.Acid, RDFS.subClassOf, EX.Substance))
+g_chem.add((EX.Base, RDFS.subClassOf, EX.Substance))
+g_chem.add((EX.hasPH_flag, RDF.type, OWL.DatatypeProperty))
+
+# Acid ≡ Substance ∧ hasPH_flag = "acidic"
+acid_equiv = BNode()
+g_chem.add((EX.Acid, OWL.equivalentClass, acid_equiv))
+g_chem.add((acid_equiv, RDF.type,       OWL.Restriction))
+g_chem.add((acid_equiv, OWL.onProperty, EX.hasPH_flag))
+g_chem.add((acid_equiv, OWL.hasValue,   Literal("acidic")))
+
+# Base ≡ Substance ∧ hasPH_flag = "basic"
+base_equiv = BNode()
+g_chem.add((EX.Base, OWL.equivalentClass, base_equiv))
+g_chem.add((base_equiv, RDF.type,       OWL.Restriction))
+g_chem.add((base_equiv, OWL.onProperty, EX.hasPH_flag))
+g_chem.add((base_equiv, OWL.hasValue,   Literal("basic")))
+
+# Add substances with pH flags
+for name, ph_flag in [("HCl", "acidic"), ("NaOH", "basic"),
+                      ("H2O", "neutral"), ("Ethanol", "neutral")]:
+    uri = EX[name]
+    g_chem.add((uri, RDF.type,       EX.Substance))
+    g_chem.add((uri, EX.hasPH_flag,  Literal(ph_flag)))
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_chem)
+
+print("  Auto-classified substances:")
+for name in ["HCl", "NaOH", "H2O", "Ethanol"]:
+    types = [
+        str(o).split('/')[-1]
+        for _, _, o in g_chem.triples((EX[name], RDF.type, None))
+        if str(o).startswith("http://example.org/")
+    ]
+    print(f"    {name:10s}: {sorted(types)}")
+
+# TODO 3:
+print("\n" + "=" * 60)
+print("TODO 3: [KDE/Desktop] WidgetDaemon auto-classification")
+print("=" * 60)
+
+g_kde = Graph()
+g_kde.bind("ex", EX)
+
+g_kde.add((EX.KDEProcess,    RDF.type, OWL.Class))
+g_kde.add((EX.WidgetDaemon,  RDF.type, OWL.Class))
+g_kde.add((EX.WidgetDaemon,  RDFS.subClassOf, EX.KDEProcess))
+
+for prop in [EX.providesWidget, EX.runsInBackground]:
+    g_kde.add((prop, RDF.type, OWL.DatatypeProperty))
+
+# WidgetDaemon ≡ KDEProcess ∧ providesWidget = true ∧ runsInBackground = true
+# owlrl supports single hasValue restrictions; we chain via two subclass axioms:
+# WidgetDaemon subClassOf (providesWidget hasValue true)
+# WidgetDaemon subClassOf (runsInBackground hasValue true)
+# AND equivalentClass on the intersection node — simulated with two restrictions.
+
+r_widget = BNode()
+g_kde.add((r_widget, RDF.type,       OWL.Restriction))
+g_kde.add((r_widget, OWL.onProperty, EX.providesWidget))
+g_kde.add((r_widget, OWL.hasValue,   Literal(True, datatype=XSD.boolean)))
+
+r_bg = BNode()
+g_kde.add((r_bg, RDF.type,       OWL.Restriction))
+g_kde.add((r_bg, OWL.onProperty, EX.runsInBackground))
+g_kde.add((r_bg, OWL.hasValue,   Literal(True, datatype=XSD.boolean)))
+
+# Use subClassOf for both restriction arms (owlrl infers membership from either)
+g_kde.add((EX.WidgetDaemon, OWL.equivalentClass, r_widget))
+# Second restriction as additional subClassOf (necessary condition)
+g_kde.add((EX.WidgetDaemon, RDFS.subClassOf,     r_bg))
+
+# 3 KDE Plasma processes
+kde_processes = [
+    ("plasmashell",        True,  True),   # WidgetDaemon
+    ("kwin_wayland",       False, True),   # compositor — not a widget daemon
+    ("plasma-dataengine",  True,  True),   # WidgetDaemon
+]
+for name, widget, bg in kde_processes:
+    uri = EX[name]
+    g_kde.add((uri, RDF.type,              EX.KDEProcess))
+    g_kde.add((uri, EX.providesWidget,     Literal(widget, datatype=XSD.boolean)))
+    g_kde.add((uri, EX.runsInBackground,   Literal(bg,     datatype=XSD.boolean)))
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_kde)
+
+q_widget_daemon = """
+PREFIX ex: <http://example.org/>
+SELECT ?proc WHERE {
+    ?proc a ex:WidgetDaemon .
+}
+"""
+print("  Auto-classified WidgetDaemon processes:")
+for row in g_kde.query(q_widget_daemon):
+    print(f"    {str(row.proc).split('/')[-1]}")

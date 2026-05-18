@@ -13,3 +13,10 @@ All prompts that shaped this learning repo, in chronological order.
 > give me the list of frameworks and python repos or ideas that you want to add to this
 
 > check whether you are building for intuition n first principles, make sure you split the above into multiple micro steps or learnings and add few more from beginner to intermediate. and add with proper references and programs i can try. also add linux n kde n os n hardware n chip design n legal n math n physics n chemistry n medical n finance n workplace/employee management perspectives to each example either theoritcally or programmicatcally to learn via domains too.
+
+## 2026-05-18
+
+> complete all the lessons n practice sessions
+
+> u r welcome to add more complex lessons for me.
+

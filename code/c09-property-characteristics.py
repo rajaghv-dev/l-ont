@@ -220,3 +220,115 @@ TODO 3: [Math] Define a 'divides' property (e.g., 2 divides 4, 4 divides 8).
         Is it transitive? Symmetric? Functional? Asymmetric?
         Add the correct characteristics and verify with at least one inference.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+print("\n" + "=" * 60)
+print("TODO 1: [Ecology] 'eats' as transitive — food chain experiment")
+print("=" * 60)
+
+g_food = Graph()
+g_food.bind("ex", EX)
+g_food.add((EX.eats, RDF.type, OWL.ObjectProperty))
+g_food.add((EX.eats, RDF.type, OWL.TransitiveProperty))
+
+g_food.add((EX.Wolf, EX.eats, EX.Deer))
+g_food.add((EX.Deer, EX.eats, EX.Grass))
+
+print("  BEFORE reasoning:")
+edges(g_food, EX.eats, "Ecology")
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_food)
+print("  AFTER reasoning:")
+edges(g_food, EX.eats, "Ecology")
+
+# Answer: Yes, "Wolf eats Grass" IS inferred — but it's biologically WRONG.
+# Wolves don't eat grass. This shows the ontology model is technically valid
+# but ecologically misleading. The problem: "eats" in a food chain describes
+# a DIRECT predation relation, not a chain of energy transfer.
+# The correct model would be "hasPrey" (not transitive) + a separate property
+# "isPartOfFoodChainWith" (transitive). Lesson: transitivity must match the
+# real-world semantics of the relation, not just its graph structure.
+print("""
+  Answer: "Wolf eats Grass" IS inferred — but it's biologically wrong.
+  Wolves don't eat grass. Transitivity here models energy-chain reachability,
+  not direct predation. This is a domain mismatch:
+  use a separate 'energyFlowsTo' (transitive) vs 'directlyPreys' (not transitive).
+  Rule of thumb: only declare transitive if "A→B→C implies A→C" is ALWAYS true.
+""")
+
+# TODO 2:
+print("=" * 60)
+print("TODO 2: [OS/Linux] Package dependencies — transitive closure")
+print("=" * 60)
+
+g_pkg = Graph()
+g_pkg.bind("ex", EX)
+g_pkg.add((EX.dependsOn, RDF.type, OWL.ObjectProperty))
+g_pkg.add((EX.dependsOn, RDF.type, OWL.TransitiveProperty))
+
+# 3-step chain: vim → python3 → libpython → libc
+g_pkg.add((EX.vim,       EX.dependsOn, EX.python3))
+g_pkg.add((EX.python3,   EX.dependsOn, EX.libpython))
+g_pkg.add((EX.libpython, EX.dependsOn, EX.libc))
+
+print("  BEFORE reasoning (explicit deps only):")
+edges(g_pkg, EX.dependsOn, "pkg")
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_pkg)
+print("  AFTER reasoning (transitive closure = all indirect deps visible):")
+edges(g_pkg, EX.dependsOn, "pkg")
+
+# What happens with a circular dependency (A→B→A)?
+# In OWL RL, transitivity + a cycle causes the reasoner to infer:
+# A dependsOn A (A depends on itself) — which is technically "correct" under
+# the axioms but signals a broken dependency graph. A strict checker would
+# flag this as an inconsistency if dependsOn were also declared Irreflexive.
+print("""
+  Circular dependency (A→B→A): the reasoner would infer A dependsOn A.
+  If 'dependsOn' were also IrreflexiveProperty, this is a contradiction —
+  the reasoner detects the cycle as an inconsistency. Without Irreflexive,
+  it silently accepts the loop. Real package managers (apt, dnf) use
+  separate cycle-detection outside the ontology layer.
+""")
+
+# TODO 3:
+print("=" * 60)
+print("TODO 3: [Math] 'divides' — choosing the right characteristics")
+print("=" * 60)
+
+# Analysis:
+#   Transitive?  YES — if 2|4 and 4|8, then 2|8. ✓
+#   Symmetric?   NO  — 2|4 but 4 does not divide 2. ✗
+#   Functional?  NO  — 2 divides 4 AND 6 AND 8 (multiple values). ✗
+#   Asymmetric?  NO  — 4|4 (every number divides itself), so it's not asymmetric.
+#                      It IS antisymmetric (if a|b and b|a then a=b),
+#                      but OWL doesn't have antisymmetric directly.
+# Verdict: declare TRANSITIVE only.
+
+g_div = Graph()
+g_div.bind("ex", EX)
+g_div.add((EX.divides, RDF.type, OWL.ObjectProperty))
+g_div.add((EX.divides, RDF.type, OWL.TransitiveProperty))
+# NOT symmetric (2|4 ≠ 4|2), NOT functional (2 divides many), NOT asymmetric (a|a)
+
+g_div.add((EX.n2, EX.divides, EX.n4))
+g_div.add((EX.n4, EX.divides, EX.n8))
+g_div.add((EX.n2, EX.divides, EX.n6))   # 2 also divides 6
+
+print("  BEFORE reasoning:")
+edges(g_div, EX.divides, "Math")
+
+owlrl.DeductiveClosure(owlrl.OWLRL_Semantics).expand(g_div)
+print("  AFTER reasoning (transitive: 2 divides 8 inferred):")
+edges(g_div, EX.divides, "Math")
+
+print("""
+  Summary:
+    divides IS transitive:   2|4, 4|8 → 2|8  ✓  (inferred above)
+    divides NOT symmetric:   2|4 but 4 does not divide 2
+    divides NOT functional:  2 divides 4 AND 6 AND 8 (multiple objects)
+    divides NOT asymmetric:  n|n for any n (every number divides itself)
+  The only declared characteristic should be TransitiveProperty.
+""")

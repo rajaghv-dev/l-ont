@@ -260,3 +260,194 @@ TODO 3: What is the difference between sh:minCount and sh:minInclusive?
         the same property (e.g., ex:numberOfEmployees) to demonstrate
         the distinction in practice.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1: [HW/Chip] ChipSpec SHACL shape
+print("\n" + "=" * 60)
+print("[HW/Chip] ChipSpec validation")
+print("=" * 60)
+
+shapes_chip = Graph()
+shapes_chip.parse(data="""
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix ex:  <http://example.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:ChipSpecShape  a  sh:NodeShape ;
+    sh:targetClass  ex:ChipSpec ;
+
+    sh:property [
+        sh:path            ex:tdpWatts ;
+        sh:datatype        xsd:decimal ;
+        sh:minInclusive    0 ;
+        sh:maxInclusive    1000 ;
+        sh:message         "TDP must be 0–1000 W" ;
+    ] ;
+
+    sh:property [
+        sh:path            ex:coreCount ;
+        sh:datatype        xsd:integer ;
+        sh:minInclusive    1 ;
+        sh:maxInclusive    256 ;
+        sh:message         "Core count must be 1–256" ;
+    ] ;
+
+    sh:property [
+        sh:path            ex:clockGhz ;
+        sh:datatype        xsd:decimal ;
+        sh:minInclusive    "0.1"^^xsd:decimal ;
+        sh:maxInclusive    "10.0"^^xsd:decimal ;
+        sh:message         "Clock speed must be 0.1–10.0 GHz" ;
+    ] ;
+
+    sh:property [
+        sh:path         ex:manufacturerNm ;
+        sh:datatype     xsd:integer ;
+        sh:in           ( 3 4 5 7 10 ) ;
+        sh:message      "Process node must be one of: 3, 4, 5, 7, 10 nm" ;
+    ] .
+""", format="turtle")
+
+data_chip = Graph()
+data_chip.bind("ex", EX)
+
+# Valid: AMD Ryzen 9 7950X (approx specs)
+data_chip.add((EX.Ryzen9_7950X, RDF.type,          EX.ChipSpec))
+data_chip.add((EX.Ryzen9_7950X, EX.tdpWatts,       Literal("170", datatype=XSD.decimal)))
+data_chip.add((EX.Ryzen9_7950X, EX.coreCount,      Literal(16, datatype=XSD.integer)))
+data_chip.add((EX.Ryzen9_7950X, EX.clockGhz,       Literal("4.5", datatype=XSD.decimal)))
+data_chip.add((EX.Ryzen9_7950X, EX.manufacturerNm, Literal(5, datatype=XSD.integer)))
+
+# Invalid chip: impossible values
+data_chip.add((EX.BogusChip, RDF.type,          EX.ChipSpec))
+data_chip.add((EX.BogusChip, EX.tdpWatts,       Literal("9999", datatype=XSD.decimal)))  # > 1000 W
+data_chip.add((EX.BogusChip, EX.coreCount,      Literal(1024, datatype=XSD.integer)))    # > 256
+data_chip.add((EX.BogusChip, EX.clockGhz,       Literal("0.001", datatype=XSD.decimal)))# < 0.1
+data_chip.add((EX.BogusChip, EX.manufacturerNm, Literal(8, datatype=XSD.integer)))       # not in list
+
+validate(data_chip, shapes_chip, "HW/Chip ChipSpec records")
+
+# TODO 2: [Legal] Contract SHACL shape
+print("\n" + "=" * 60)
+print("[Legal] Contract validation")
+print("=" * 60)
+
+shapes_legal = Graph()
+shapes_legal.parse(data="""
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix ex:  <http://example.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:ContractShape  a  sh:NodeShape ;
+    sh:targetClass  ex:Contract ;
+
+    sh:property [
+        sh:path       ex:contractID ;
+        sh:datatype   xsd:string ;
+        sh:minCount   1 ;
+        sh:maxCount   1 ;
+        sh:message    "Contract must have exactly one contractID" ;
+    ] ;
+
+    sh:property [
+        sh:path       ex:effectiveDate ;
+        sh:datatype   xsd:date ;
+        sh:minCount   1 ;
+        sh:message    "Contract must have an effectiveDate (xsd:date)" ;
+    ] ;
+
+    sh:property [
+        sh:path       ex:partyA ;
+        sh:minCount   1 ;
+        sh:message    "Contract must name at least one partyA" ;
+    ] ;
+
+    sh:property [
+        sh:path       ex:partyB ;
+        sh:minCount   1 ;
+        sh:message    "Contract must name at least one partyB" ;
+    ] ;
+
+    sh:property [
+        sh:path            ex:penaltyAmount ;
+        sh:datatype        xsd:decimal ;
+        sh:minInclusive    0 ;
+        sh:message         "Penalty amount must be >= 0" ;
+    ] .
+""", format="turtle")
+
+data_legal = Graph()
+data_legal.bind("ex", EX)
+
+# Valid contract
+data_legal.add((EX.C001, RDF.type,          EX.Contract))
+data_legal.add((EX.C001, EX.contractID,     Literal("MSA-2024-001", datatype=XSD.string)))
+data_legal.add((EX.C001, EX.effectiveDate,  Literal("2024-01-01", datatype=XSD.date)))
+data_legal.add((EX.C001, EX.partyA,         EX.AcmeCorp))
+data_legal.add((EX.C001, EX.partyB,         EX.BetaLtd))
+data_legal.add((EX.C001, EX.penaltyAmount,  Literal("50000.00", datatype=XSD.decimal)))
+
+# Invalid: no ID, no partyB, negative penalty, wrong date type
+data_legal.add((EX.C002, RDF.type,          EX.Contract))
+data_legal.add((EX.C002, EX.effectiveDate,  Literal("not-a-date", datatype=XSD.string)))  # wrong type
+data_legal.add((EX.C002, EX.partyA,         EX.GammaCo))
+# missing partyB
+data_legal.add((EX.C002, EX.penaltyAmount,  Literal("-1000", datatype=XSD.decimal)))  # negative
+
+validate(data_legal, shapes_legal, "Legal contract records")
+
+# TODO 3: sh:minCount vs sh:minInclusive — conceptual distinction
+# Answer:
+#
+#   sh:minCount   — controls CARDINALITY: "how many values must this property have?"
+#                   It asks: does the triple even EXIST?
+#                   Example: sh:minCount 1  means the property must appear at least once.
+#
+#   sh:minInclusive — controls VALUE RANGE: "what is the minimum numeric value allowed?"
+#                   It asks: given the triple exists, is the VALUE in range?
+#                   Example: sh:minInclusive 0  means the number must be ≥ 0.
+#
+#   Applied to the same property ex:numberOfEmployees:
+#
+#   sh:minCount 1          → the node MUST have at least one ex:numberOfEmployees triple
+#   sh:minInclusive 0      → if a value is present, it must be >= 0 (can't be negative)
+#
+#   Combining both:
+#     sh:minCount 1        ← "must be recorded"
+#     sh:minInclusive 0    ← "if recorded, must be non-negative"
+#
+#   Demonstration:
+print("\n" + "=" * 60)
+print("[Concept] sh:minCount vs sh:minInclusive on numberOfEmployees")
+print("=" * 60)
+
+shapes_demo = Graph()
+shapes_demo.parse(data="""
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix ex:  <http://example.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:OrgShape  a  sh:NodeShape ;
+    sh:targetClass  ex:Organisation ;
+
+    sh:property [
+        sh:path            ex:numberOfEmployees ;
+        sh:datatype        xsd:integer ;
+        sh:minCount        1 ;           # the property MUST exist
+        sh:minInclusive    0 ;           # the value MUST be >= 0
+        sh:message         "numberOfEmployees must be present and >= 0" ;
+    ] .
+""", format="turtle")
+
+data_demo = Graph()
+# Fails minCount (property missing entirely)
+data_demo.add((EX.Org_NoEmpField,     RDF.type, EX.Organisation))
+# Fails minInclusive (property present but value is negative)
+data_demo.add((EX.Org_NegativeEmps,   RDF.type, EX.Organisation))
+data_demo.add((EX.Org_NegativeEmps,   EX.numberOfEmployees, Literal(-10, datatype=XSD.integer)))
+# Valid
+data_demo.add((EX.Org_Valid,          RDF.type, EX.Organisation))
+data_demo.add((EX.Org_Valid,          EX.numberOfEmployees, Literal(250, datatype=XSD.integer)))
+
+validate(data_demo, shapes_demo, "minCount vs minInclusive demo")

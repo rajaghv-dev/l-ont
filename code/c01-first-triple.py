@@ -120,3 +120,51 @@ TODO 3: Look at the Turtle output. Which lines are triples?
         Which line is a namespace declaration?
         Can you spot which triple uses a Literal vs. a URIRef as its object?
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+# Add two more triples to g2 from a domain of your choice, then print updated count.
+
+# [Biology] domain: a virus infects a host cell; a bacterium produces a toxin
+g2.add((EX.InfluenzaVirus, EX.infects, EX.HostCell))
+g2.add((EX.EColi,          EX.produces, EX.Endotoxin))
+
+print(f"\nUpdated triple count after adding 2 biology triples: {len(g2)}")
+# Expected: 9 original domain triples + 2 new = 11
+
+# TODO 2:
+# Answer: To link to a REAL molecule resource instead of a plain string Literal,
+# replace:
+#   Literal("H2O")
+# with a URIRef pointing to a known identifier, e.g. the ChEBI URI for water:
+#   URIRef("http://purl.obolibrary.org/obo/CHEBI_15377")
+#
+# Why it matters:
+#   A Literal "H2O" is just a string — no machine-readable identity.
+#   Two databases could both store "H2O" but with no way to confirm they mean
+#   the SAME water molecule. A URIRef is a globally unique identifier; any
+#   system that knows about CHEBI_15377 can merge its facts with yours
+#   automatically. This is the difference between a label and an identity.
+
+# TODO 3:
+# In the Turtle output:
+#
+#   Namespace declaration (prefix line):
+#     @prefix ex: <http://example.org/> .
+#     These lines start with @prefix and map a short name to a base URI.
+#
+#   Triple lines (statements):
+#     ex:Electron ex:hasCharge "-1"^^xsd:integer .
+#     ex:Water ex:hasMolecularFormula "H2O" .
+#     etc.
+#     Every line that ends with ' .' and contains a subject–predicate–object
+#     is a triple (Turtle allows semicolon and comma abbreviations too).
+#
+#   Literal vs URIRef as object:
+#     Literal  → appears as a quoted string, e.g. "H2O" or "-1"^^xsd:integer
+#     URIRef   → appears as ex:SomeName or a full <http://...> angle-bracket URI
+#
+#   Example from the output:
+#     ex:Electron  ex:hasCharge  "-1"^^xsd:integer .   ← Literal (typed integer)
+#     ex:Alice     ex:reportsTo  ex:Bob .               ← URIRef object

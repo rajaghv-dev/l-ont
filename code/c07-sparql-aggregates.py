@@ -202,3 +202,134 @@ TODO 3: [Physics] Using the elements graph above, add a boilingPointK
           SQRT(AVG(?x*?x) - AVG(?x)*AVG(?x))
         using BIND and arithmetic expressions.
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+# 20 drug–disease pairs. diseases listed first, then drugs that treat them.
+# Hypertension gets 4 drugs (most treatment options in this dataset).
+drug_disease_pairs = [
+    (EX.Lisinopril,    EX.Hypertension),
+    (EX.Amlodipine,    EX.Hypertension),
+    (EX.Metoprolol,    EX.Hypertension),
+    (EX.Hydrochlorothiazide, EX.Hypertension),
+    (EX.Metformin,     EX.Type2Diabetes),
+    (EX.Insulin,       EX.Type2Diabetes),
+    (EX.Glipizide,     EX.Type2Diabetes),
+    (EX.Atorvastatin,  EX.Hypercholesterolemia),
+    (EX.Rosuvastatin,  EX.Hypercholesterolemia),
+    (EX.Ezetimibe,     EX.Hypercholesterolemia),
+    (EX.Amoxicillin,   EX.BacterialInfection),
+    (EX.Ciprofloxacin, EX.BacterialInfection),
+    (EX.Azithromycin,  EX.BacterialInfection),
+    (EX.Ibuprofen,     EX.Inflammation),
+    (EX.Naproxen,      EX.Inflammation),
+    (EX.Prednisone,    EX.Inflammation),
+    (EX.Sertraline,    EX.Depression),
+    (EX.Fluoxetine,    EX.Depression),
+    (EX.Metoprolol,    EX.ChestPain),    # Metoprolol treats 2 diseases
+    (EX.Nitroglycerin, EX.ChestPain),
+]
+for drug, disease in drug_disease_pairs:
+    g.add((drug,    RDF.type,   EX.Drug))
+    g.add((disease, RDF.type,   EX.Disease))
+    g.add((drug,    EX.treats,  disease))
+
+q_todo1 = """
+PREFIX ex: <http://example.org/>
+SELECT ?disease (COUNT(DISTINCT ?drug) AS ?drugCount) WHERE {
+    ?drug  a          ex:Drug ;
+           ex:treats  ?disease .
+    ?disease  a       ex:Disease .
+}
+GROUP BY ?disease
+ORDER BY DESC(?drugCount)
+"""
+print("\n=== TODO 1: drugs per disease (most treatment options first) ===")
+for row in g.query(q_todo1):
+    disease_name = str(row.disease).split('/')[-1]
+    print(f"  {disease_name:25s}  {row.drugCount} drugs")
+# Answer: Hypertension has the most treatment options (4 drugs).
+
+# TODO 2:
+# Linux kernel subsystems: name, fileCount, avgLinesPerFile → total LOC
+subsystems = [
+    (EX.sub_drivers,    "drivers",     8200,  180),
+    (EX.sub_net,        "net",         2100,  210),
+    (EX.sub_fs,         "fs",          1500,  250),
+    (EX.sub_arch,       "arch",        4300,  120),
+    (EX.sub_kernel,     "kernel",       620,  300),
+    (EX.sub_mm,         "mm",           280,  420),
+    (EX.sub_crypto,     "crypto",        95,  190),   # just under 100 — excluded by HAVING
+    (EX.sub_sound,      "sound",        940,  160),
+    (EX.sub_security,   "security",     110,  230),
+]
+for uri, name, file_count, avg_lines in subsystems:
+    g.add((uri, RDF.type,           EX.KernelSubsystem))
+    g.add((uri, EX.subsystemName,   Literal(name)))
+    g.add((uri, EX.fileCount,       Literal(file_count,        datatype=XSD.integer)))
+    g.add((uri, EX.avgLinesPerFile, Literal(avg_lines,         datatype=XSD.integer)))
+    total_loc = file_count * avg_lines
+    g.add((uri, EX.totalLOC,       Literal(total_loc,         datatype=XSD.integer)))
+
+q_todo2 = """
+PREFIX ex: <http://example.org/>
+SELECT ?name (SUM(?loc) AS ?totalLOC) (SUM(?files) AS ?totalFiles) WHERE {
+    ?sub  a                  ex:KernelSubsystem ;
+          ex:subsystemName   ?name ;
+          ex:fileCount       ?files ;
+          ex:totalLOC        ?loc .
+}
+GROUP BY ?name
+HAVING (SUM(?files) > 100)
+ORDER BY DESC(?totalLOC)
+"""
+print("\n=== TODO 2: kernel subsystems with > 100 files, total LOC ===")
+for row in g.query(q_todo2):
+    print(f"  {str(row.name):12s}  files={row.totalFiles:5}  LOC={int(str(row.totalLOC)):>10,}")
+
+# TODO 3:
+# Add boilingPointK to 9 elements (covering nonmetal, noble_gas, alkali_metal, metalloid)
+bp_data = [
+    (EX.Hydrogen,  20.27),
+    (EX.Helium,     4.22),
+    (EX.Nitrogen,  77.36),
+    (EX.Oxygen,    90.19),
+    (EX.Neon,      27.07),
+    (EX.Argon,     87.30),
+    (EX.Lithium,  1603.0),
+    (EX.Silicon,  3538.0),
+    (EX.Germanium, 3106.0),
+]
+for uri, bp_k in bp_data:
+    g.add((uri, EX.boilingPointK, Literal(str(bp_k), datatype=XSD.decimal)))
+
+# STDEV via population formula: sqrt(E[x²] - (E[x])²)
+# SPARQL arithmetic: ?bp * ?bp for x², then use SQRT via math expression in Python
+# (SPARQL 1.1 has no SQRT built-in in rdflib's engine, so we compute per-category in Python)
+q_todo3_raw = """
+PREFIX ex: <http://example.org/>
+SELECT ?category ?bp WHERE {
+    ?e  a               ex:Element ;
+        ex:category     ?category ;
+        ex:boilingPointK ?bp .
+}
+"""
+from collections import defaultdict
+import math
+
+cat_bps = defaultdict(list)
+for row in g.query(q_todo3_raw):
+    cat_bps[str(row.category)].append(float(str(row.bp)))
+
+print("\n=== TODO 3: standard deviation of boiling points by element category ===")
+print("  (computed via SPARQL GROUP BY + Python sqrt(avg(x²) - avg(x)²))")
+for cat, bps in sorted(cat_bps.items()):
+    n = len(bps)
+    if n < 2:
+        print(f"  {cat:20s}  n={n}  (too few for stdev)")
+        continue
+    avg_x  = sum(bps) / n
+    avg_x2 = sum(b*b for b in bps) / n
+    stdev  = math.sqrt(max(0, avg_x2 - avg_x**2))
+    print(f"  {cat:20s}  n={n}  avg={avg_x:8.2f} K  stdev={stdev:8.2f} K")

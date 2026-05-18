@@ -140,3 +140,76 @@ TODO 3: Count how many triples in g have Alice as the SUBJECT,
         vs. how many have Alice as the OBJECT.
         Hint: g.triples((EX.Alice, None, None))  and  g.triples((None, None, EX.Alice))
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1:
+# Add Carol (Employee, reportsTo Bob, worksIn Engineering), then print all
+# Engineering employees.
+
+g.add((EX.Carol,  RDF.type,      EX.Employee))
+g.add((EX.Carol,  EX.name,       Literal("Carol Diaz")))
+g.add((EX.Carol,  EX.reportsTo,  EX.Bob))
+g.add((EX.Carol,  EX.worksIn,    EX.Engineering))
+
+print("\n=== TODO 1: All employees in Engineering ===")
+for s, _, _ in g.triples((None, EX.worksIn, EX.Engineering)):
+    name_triples = list(g.triples((s, EX.name, None)))
+    label = str(name_triples[0][2]) if name_triples else str(s).split('/')[-1]
+    print(f"  {label}")
+
+# TODO 2:
+# [Physics] Mini-graph: Proton, Neutron, Electron with mass, charge, composition.
+
+g_physics = Graph()
+g_physics.bind("ex", EX)
+
+# Proton: mass ≈ 938.3 MeV/c², charge = +1
+g_physics.add((EX.Proton,   EX.massInMeV, Literal("938.3",  datatype=XSD.decimal)))
+g_physics.add((EX.Proton,   EX.charge,    Literal("1",      datatype=XSD.integer)))
+g_physics.add((EX.Proton,   EX.hasQuark,  EX.UpQuark))
+g_physics.add((EX.Proton,   EX.hasQuark,  EX.DownQuark))
+
+# Neutron: mass ≈ 939.6 MeV/c², charge = 0
+g_physics.add((EX.Neutron,  EX.massInMeV, Literal("939.6",  datatype=XSD.decimal)))
+g_physics.add((EX.Neutron,  EX.charge,    Literal("0",      datatype=XSD.integer)))
+g_physics.add((EX.Neutron,  EX.hasQuark,  EX.UpQuark))
+g_physics.add((EX.Neutron,  EX.hasQuark,  EX.DownQuark))
+
+# Electron: mass ≈ 0.511 MeV/c², charge = -1
+g_physics.add((EX.Electron, EX.massInMeV, Literal("0.511",  datatype=XSD.decimal)))
+g_physics.add((EX.Electron, EX.charge,    Literal("-1",     datatype=XSD.integer)))
+
+# Quark mass properties
+g_physics.add((EX.UpQuark,   EX.massInMeV, Literal("2.2",  datatype=XSD.decimal)))
+g_physics.add((EX.DownQuark, EX.massInMeV, Literal("4.7",  datatype=XSD.decimal)))
+
+print(f"\n=== TODO 2: Physics mini-graph — {len(g_physics)} triples ===")
+# 3 particles × 2 data props = 6 data triples
+# Proton: 2 quark triples, Neutron: 2 quark triples = 4 composition triples
+# 2 quark mass triples = 2
+# Total: 12 triples
+for s, p, o in g_physics:
+    s_l = str(s).split('/')[-1]
+    p_l = str(p).split('/')[-1]
+    o_l = str(o).split('/')[-1] if isinstance(o, URIRef) else str(o)
+    print(f"  {s_l:12s} --[{p_l:12s}]--> {o_l}")
+
+# TODO 3:
+alice_as_subject = list(g.triples((EX.Alice, None, None)))
+alice_as_object  = list(g.triples((None, None, EX.Alice)))
+
+print(f"\n=== TODO 3: Alice in the graph ===")
+print(f"  Triples where Alice is SUBJECT: {len(alice_as_subject)}")
+for _, p, o in alice_as_subject:
+    p_l = str(p).split('/')[-1].split('#')[-1]
+    o_l = str(o).split('/')[-1].split('#')[-1] if isinstance(o, URIRef) else str(o)
+    print(f"    Alice --[{p_l}]--> {o_l}")
+
+print(f"  Triples where Alice is OBJECT:  {len(alice_as_object)}")
+for s, p, _ in alice_as_object:
+    s_l = str(s).split('/')[-1]
+    p_l = str(p).split('/')[-1].split('#')[-1]
+    print(f"    {s_l} --[{p_l}]--> Alice")
+# Alice has many outgoing edges (facts ABOUT Alice) and at least one incoming
+# (Bob reportsTo Alice), showing she is a well-connected hub node.

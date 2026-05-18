@@ -228,3 +228,163 @@ TODO 3: [HW/Chip] Add an ARM CPU hierarchy (ARMCore > Cortex-A/M/R > specific mo
         in the chip hierarchy — what does that depth tell you about
         the level of granularity of your model?
 """
+
+# ── SOLUTIONS ─────────────────────────────────────────────────────────────────
+
+# TODO 1: [Physics] Add a particle hierarchy and check balance
+print("\n" + "=" * 60)
+print("[Physics] Adding particle hierarchy to the graph")
+print("=" * 60)
+
+particle_hierarchy = {
+    "Particle":        None,
+    "Fermion":         "Particle",
+    "Boson":           "Particle",
+    "Quark":           "Fermion",
+    "Lepton":          "Fermion",
+    "GaugeBoson":      "Boson",
+    "ScalarBoson":     "Boson",
+    "UpQuark":         "Quark",
+    "DownQuark":       "Quark",
+    "Electron":        "Lepton",
+    "Muon":            "Lepton",
+    "Neutrino":        "Lepton",
+    "Photon":          "GaugeBoson",
+    "Gluon":           "GaugeBoson",
+    "WBoson":          "GaugeBoson",
+    "ZBoson":          "GaugeBoson",
+    "HiggsBoson":      "ScalarBoson",
+}
+
+for cls, parent in particle_hierarchy.items():
+    g.add((EX[cls], RDF.type, OWL.Class))
+    if parent:
+        g.add((EX[cls], RDFS.subClassOf, EX[parent]))
+
+nxg_extended = rdf_to_nx(g)
+
+particle_colors = {
+    "Particle": "#E91E63", "Fermion": "#F06292", "Boson": "#F48FB1",
+    "Quark": "#CE93D8", "Lepton": "#CE93D8", "GaugeBoson": "#F8BBD0",
+    "ScalarBoson": "#F8BBD0", "UpQuark": "#EF9A9A", "DownQuark": "#EF9A9A",
+    "Electron": "#EF9A9A", "Muon": "#EF9A9A", "Neutrino": "#EF9A9A",
+    "Photon": "#FFCDD2", "Gluon": "#FFCDD2", "WBoson": "#FFCDD2",
+    "ZBoson": "#FFCDD2", "HiggsBoson": "#FFCDD2",
+}
+domain_colors_extended = {**domain_colors, **particle_colors}
+
+roots_ext  = [n for n in nxg_extended.nodes if nxg_extended.in_degree(n) == 0]
+leaves_ext = [n for n in nxg_extended.nodes if nxg_extended.out_degree(n) == 0]
+print(f"  Extended graph: {nxg_extended.number_of_nodes()} nodes, {nxg_extended.number_of_edges()} edges")
+print(f"  Roots: {sorted(roots_ext)}")
+print(f"  Leaves (sample): {sorted(leaves_ext)[:8]}")
+print(f"  Is still a DAG: {nx.is_directed_acyclic_graph(nxg_extended)}")
+print(f"  Max depth: {nx.dag_longest_path_length(nxg_extended)}")
+print("  Balance: particle branch adds depth 4 (Particle→Fermion→Quark→UpQuark).")
+print("  The graph is wider but still balanced — no single branch dominates.")
+
+# TODO 2: Deliberately introduce a cycle and detect it
+print("\n" + "=" * 60)
+print("[Concept] Deliberate cycle: A subClassOf B, B subClassOf A")
+print("=" * 60)
+
+g_cycle = Graph()
+g_cycle.bind("ex", EX)
+g_cycle.add((EX.ClassA, RDFS.subClassOf, EX.ClassB))
+g_cycle.add((EX.ClassB, RDFS.subClassOf, EX.ClassA))  # cycle!
+
+nxg_cycle = rdf_to_nx(g_cycle)
+is_dag_cycle = nx.is_directed_acyclic_graph(nxg_cycle)
+print(f"  Is DAG (should be False): {is_dag_cycle}")
+if not is_dag_cycle:
+    cycles = list(nx.simple_cycles(nxg_cycle))
+    print(f"  Cycle detected: {cycles}")
+
+# What a cycle means ontologically:
+# A subClassOf B AND B subClassOf A means A ≡ B (they are logically equivalent).
+# This is almost never intended. In OWL, it makes A and B the same class.
+# Practically: your SPARQL queries over subClassOf+ will loop infinitely (or
+# until a depth limit), and your hierarchy visualisation becomes a tangle.
+# Fix: choose one direction (A subClassOf B) and remove the reverse, OR
+# explicitly declare them owl:equivalentClass if they truly are identical.
+
+print("  Ontological meaning: A ≡ B (equivalent classes, rarely intended).")
+print("  Fix: keep one direction only, or use owl:equivalentClass explicitly.")
+
+# Fix: remove the cycle and re-check
+g_cycle.remove((EX.ClassB, RDFS.subClassOf, EX.ClassA))
+nxg_fixed = rdf_to_nx(g_cycle)
+print(f"  After fix — Is DAG: {nx.is_directed_acyclic_graph(nxg_fixed)}")
+
+# TODO 3: [HW/Chip] ARM CPU hierarchy with colouring and depth analysis
+print("\n" + "=" * 60)
+print("[HW/Chip] ARM CPU hierarchy — depth and granularity analysis")
+print("=" * 60)
+
+arm_hierarchy = {
+    "ARMCore":         None,
+    "CortexA":         "ARMCore",
+    "CortexM":         "ARMCore",
+    "CortexR":         "ARMCore",
+    # Cortex-A application cores
+    "CortexA53":       "CortexA",
+    "CortexA72":       "CortexA",
+    "CortexA76":       "CortexA",
+    "CortexA78":       "CortexA",
+    # Cortex-M microcontroller cores
+    "CortexM0":        "CortexM",
+    "CortexM4":        "CortexM",
+    "CortexM7":        "CortexM",
+    "CortexM33":       "CortexM",
+    # Cortex-R real-time cores
+    "CortexR5":        "CortexR",
+    "CortexR52":       "CortexR",
+    # Specific SoC implementations (deepest level)
+    "BCM2711_A72":     "CortexA72",   # Raspberry Pi 4
+    "Snapdragon_A76":  "CortexA76",   # Qualcomm SoC
+    "STM32F4_M4":      "CortexM4",    # STMicro MCU
+    "RP2040_M0":       "CortexM0",    # Raspberry Pi Pico
+}
+
+arm_colors = {
+    "ARMCore": "#00BCD4", "CortexA": "#26C6DA", "CortexM": "#4DD0E1",
+    "CortexR": "#80DEEA",
+    "CortexA53": "#B2EBF2", "CortexA72": "#B2EBF2", "CortexA76": "#B2EBF2",
+    "CortexA78": "#B2EBF2", "CortexM0": "#E0F7FA", "CortexM4": "#E0F7FA",
+    "CortexM7": "#E0F7FA", "CortexM33": "#E0F7FA", "CortexR5": "#E0F7FA",
+    "CortexR52": "#E0F7FA",
+    "BCM2711_A72": "#FFFFFF", "Snapdragon_A76": "#FFFFFF",
+    "STM32F4_M4": "#FFFFFF", "RP2040_M0": "#FFFFFF",
+}
+
+g_arm = Graph()
+g_arm.bind("ex", EX)
+for cls, parent in arm_hierarchy.items():
+    g_arm.add((EX[cls], RDF.type, OWL.Class))
+    if parent:
+        g_arm.add((EX[cls], RDFS.subClassOf, EX[parent]))
+
+nxg_arm = rdf_to_nx(g_arm)
+
+arm_leaves = [n for n in nxg_arm.nodes if nxg_arm.out_degree(n) == 0]
+arm_depth  = nx.dag_longest_path_length(nxg_arm) if nx.is_directed_acyclic_graph(nxg_arm) else "N/A"
+longest_path = nx.dag_longest_path(nxg_arm) if nx.is_directed_acyclic_graph(nxg_arm) else []
+
+print(f"  ARM hierarchy: {nxg_arm.number_of_nodes()} nodes, {nxg_arm.number_of_edges()} edges")
+print(f"  Depth (longest path): {arm_depth}")
+print(f"  Longest path: {' → '.join(longest_path)}")
+print(f"  Leaf nodes: {sorted(arm_leaves)}")
+print("""
+  Granularity insight:
+    Depth 3 (ARMCore → CortexA → CortexA72 → BCM2711_A72) means the model
+    distinguishes:
+      1. Core architecture family (A/M/R)
+      2. Specific microarchitecture generation
+      3. Concrete SoC implementation
+    This is appropriate for a hardware database (BOM, driver compatibility).
+    Shallower (depth 1-2) = coarse, good for high-level classification.
+    Deeper (depth 4+) = fine-grained, good for silicon validation / EDA flows.
+    The right depth is driven by the QUERY you want to answer:
+    "Does this core support Neon SIMD?" needs depth 2.
+    "Is this the exact chip in the Raspberry Pi 4?" needs depth 3.
+""")
